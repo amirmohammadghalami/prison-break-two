@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PRISON BREAK: TWO — Prototype 0.2</title>
+<style>
+:root{--gold:#e6b85c;--glass:rgba(9,14,22,.78);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923;font-family:Inter,system-ui,-apple-system,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:env(safe-area-inset-top,12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px);border-radius:14px;padding:10px 13px;box-shadow:0 8px 30px #0005}
+.brand{font-size:11px;letter-spacing:.2em;color:var(--gold);font-weight:800}.mission{font-size:13px;font-weight:700;margin-top:4px}.sub{font-size:11px;color:#b8c3cf;margin-top:3px}
+#alert{font-size:11px;color:#e9c36f;text-align:right;max-width:42vw}
+#toast{position:absolute;top:18%;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#0b111ddd;border:1px solid #ffffff28;font-size:13px;opacity:0;transition:opacity .2s;text-align:center;white-space:nowrap}
+#bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom,10px) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end}
+#stick{width:122px;height:122px;border-radius:50%;background:#0a111b88;border:1px solid #ffffff38;position:relative;pointer-events:auto;touch-action:none}
+#nub{width:48px;height:48px;position:absolute;left:36px;top:36px;border-radius:50%;background:linear-gradient(#e9edf1,#8d9aa8);box-shadow:0 4px 15px #0008;border:2px solid #ffffffaa}
+.actions{display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
+button{color:white;border:1px solid #ffffff40;background:linear-gradient(145deg,#263747ee,#111b28ee);border-radius:16px;min-width:66px;height:62px;font-weight:800;font-size:11px;letter-spacing:.04em;box-shadow:0 5px 15px #0007;touch-action:manipulation}
+button span{display:block;font-size:20px;margin-bottom:2px;color:var(--gold)}
+#interact{min-width:82px;border-color:#d9ad59aa}
+#help{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,10px) + 146px);transform:translateX(-50%);font-size:10px;color:#cbd4df;background:#07101acc;padding:7px 10px;border-radius:20px;white-space:nowrap}
+#start{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,#344454 0,#111923 65%,#080d13 100%);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.card{max-width:420px;background:#0a111bdc;border:1px solid #ffffff24;border-radius:24px;padding:28px 22px;box-shadow:0 25px 70px #0009}
+h1{font-size:clamp(28px,8vw,42px);line-height:1;margin:8px 0;color:#f3f1e9;letter-spacing:-.04em}
+h1 b{color:var(--gold)}.tag{font-size:11px;letter-spacing:.25em;color:#d8b76d;font-weight:800}
+.card p{color:#c0cad5;font-size:14px;line-height:1.6}
+#play{margin-top:12px;width:100%;height:54px;background:linear-gradient(100deg,#d8a849,#f0cf7b);color:#161b21;border:0;font-size:13px}
+.note{font-size:10px!important;color:#8493a3!important}
+@media(min-width:800px){#stick{width:140px;height:140px}#nub{left:42px;top:42px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">PRISON BREAK: TWO</div><div class="mission" id="mission">OBJECTIVE 01 · FIND THE KEYCARD</div><div class="sub" id="status">Stay out of the guard's sight.</div></div>
+  <div class="panel" id="alert"><div class="brand">SECURITY</div><div id="security">LOW</div></div>
+ </div>
+ <div id="toast"></div>
+ <div id="help">DRAG RIGHT SIDE TO LOOK · LEFT STICK TO MOVE</div>
+ <div id="bottom">
+  <div id="stick"><div id="nub"></div></div>
+  <div class="actions">
+   <button id="run"><span>➤</span>SPRINT</button>
+   <button id="hide"><span>◒</span>HIDE</button>
+   <button id="interact"><span>◎</span>INTERACT</button>
+  </div>
+ </div>
+</div>
+<div id="start"><div class="card">
+ <div class="tag">A CO-OP ESCAPE EXPERIENCE</div>
+ <h1>PRISON<br><b>BREAK: TWO</b></h1>
+ <p>A prison is built to keep people in. Tonight, you only need one mistake in its security.</p>
+ <p><b>Prototype 0.2</b> · Third-person mobile stealth demo</p>
+ <button id="play">ENTER THE BLOCK</button>
+ <p class="note">This build is a single-player prototype. Online co-op is not implemented yet.</p>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x82909a);scene.fog=new THREE.Fog(0x82909a,22,72);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9d8e5,0x29313a,2.0));
+const sun=new THREE.DirectionalLight(0xffe2b0,2.5);sun.position.set(-12,22,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-28;sun.shadow.camera.right=28;sun.shadow.camera.top=28;sun.shadow.camera.bottom=-28;scene.add(sun);
+const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const concrete=mat(0x707a80),dark=mat(0x28333a),floorMat=mat(0x59646a),metal=mat(0x37434b,.45,.75),rust=mat(0x765b43),yellow=mat(0xc49a4d),cloth=mat(0x9a7444),skin=mat(0xb88c6c),black=mat(0x151a20),glass= new THREE.MeshStandardMaterial({color:0x8ea5b4,roughness:.25,metalness:.35});
+function box(x,y,z,sx,sy,sz,material,cast=true){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
+function cylinder(x,y,z,rt,rb,h,material,seg=12){let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
+// enclosed prison yard
+box(0,-.35,0,46,.7,46,floorMat);
+for(let x of [-23,23]){box(x,5,0,.8,10,46,concrete);for(let z=-20;z<=20;z+=4)box(x,10.3,z,.9,.35,.9,dark)}
+box(0,5,-23,46,10,.8,concrete);box(0,5,23,46,10,.8,concrete);
+// upper razor wire impression
+for(let x=-21;x<=21;x+=2){cylinder(x,10.7,-23,.035,.035,1.4,metal,6);cylinder(x,10.7,23,.035,.035,1.4,metal,6)}
+// cell block
+box(-12,2.3,-8,14,4.6,10,dark);box(-12,4.7,-8,14,.35,10,concrete);
+for(let x=-18;x<=-6;x+=3){box(x,2,-2.85,.12,4,.12,metal);box(x,2,-2.85,.12,.12,.12,yellow)}
+// cell windows and doors
+for(let x=-17;x<=-7;x+=5){box(x,2.4,-2.78,1.7,2.3,.12,metal);for(let k=-.55;k<=.55;k+=.22)box(x+k,2.4,-2.68,.045,2.2,.08,glass)}
+// guard tower
+box(17,3,-16,5,6,5,dark);box(17,6.2,-16,6,.35,6,concrete);
+for(let a=0;a<4;a++){let ang=a*Math.PI/2;let w=box(17+Math.cos(ang)*2.3,4.5,-16+Math.sin(ang)*2.3,1.1,1.5,.12,glass);w.rotation.y=-ang}
+cylinder(17,8,-16,.13,.13,3,metal);cylinder(17,9.6,-16,.8,.08,.25,yellow);
+// floodlights
+for(let p of [[-19,8,0],[19,8,0],[0,8,19]]){cylinder(p[0],p[1],p[2],.08,.08,1,metal);let l=new THREE.SpotLight(0xffe1a5,18,25,Math.PI/5,.5,1);l.position.set(...p);l.target.position.set(0,0,0);scene.add(l,l.target)}
+// yard props: crates, benches, pipes
+for(let p of [[-3,0,-12],[3,0,-12],[8,0,5],[-8,0,10]]){box(p[0],.8,p[2],1.7,1.6,1.5,rust);for(let i=-.6;i<=.6;i+=.6)box(p[0]+i,.8,p[2]+.76,.06,1.5,.05,dark)}
+box(7,.45,-2,4,.3,1.1,metal);for(let x=5.4;x<=8.6;x+=3.2)box(x,.2,-2,.15,.5,.15,metal);
+// player character group
+function person(uniform, isGuard=false){
+ const g=new THREE.Group();
+ let torso=new THREE.Mesh(new THREE.BoxGeometry(.62,.9,.34),uniform);torso.position.y=1.22;torso.castShadow=true;g.add(torso);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),skin);head.position.y=1.88;head.castShadow=true;g.add(head);
+ let hair=new THREE.Mesh(new THREE.SphereGeometry(.235,12,8,0,Math.PI*2,0,Math.PI*.48),black);hair.position.y=2.0;g.add(hair);
+ for(let s of [-1,1]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.55,4,8),uniform);arm.position.set(s*.43,1.25,0);arm.rotation.z=s*-.13;arm.castShadow=true;g.add(arm);
+ let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.65,4,8),isGuard?dark:cloth);leg.position.set(s*.19,.48,0);leg.castShadow=true;g.add(leg);let boot=box(0,0,0,.3,.16,.48,black);boot.position.set(s*.19,.12,.08);g.add(boot)}
+ if(isGuard){let cap=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.12,12),dark);cap.position.y=2.12;g.add(cap);let badge=box(0,1.45,.18,.18,.22,.03,yellow,false);g.add(badge)}
+ return g;
+}
+const player=person(cloth);player.position.set(0,0,14);scene.add(player);
+const guard=person(mat(0x263d50),true);guard.position.set(12,0,4);scene.add(guard);
+// card pedestal and exit gate
+box(-2,.55,-18,1.2,1.1,.8,dark);let card=box(-2,1.18,-18,.35,.05,.23,mat(0x36d5c2,.3,.2));card.rotation.z=-.25;
+let gate=box(0,3,-22.4,5.5,6,.35,metal);for(let x=-2.4;x<=2.4;x+=.35)box(x,3,-22.15,.08,6,.12,yellow);
+let exitGlow=new THREE.PointLight(0x42d9b1,0,9);exitGlow.position.set(0,3,-20);scene.add(exitGlow);
+// security cones shown as translucent soft cones
+const coneMat=new THREE.MeshBasicMaterial({color:0xffc45c,transparent:true,opacity:.09,depthWrite:false});
+const cone=new THREE.Mesh(new THREE.ConeGeometry(4.2,10,24,1,true),coneMat);cone.position.set(12,2.7,4);cone.rotation.x=Math.PI/2;scene.add(cone);
+let hasCard=false,hidden=false,won=false,alert=0,run=false;
+let yaw=0,pitch=.18,move={x:0,y:0},lookTouch=null,lastX=0,lastY=0;
+const toast=document.querySelector('#toast');let toastTimer;
+function say(t){toast.textContent=t;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.opacity=0,1900)}
+function near(a,b,d){return a.position.distanceTo(b.position)<d}
+function updateMission(){document.querySelector('#mission').textContent=won?'ESCAPE COMPLETE':hasCard?'OBJECTIVE 02 · REACH THE EXIT':'OBJECTIVE 01 · FIND THE KEYCARD';document.querySelector('#status').textContent=hasCard?'The north gate is unlocked. Avoid the patrol.':'The access card is on the service pedestal.'}
+function interact(){if(won)return;if(!hasCard&&player.position.distanceTo(new THREE.Vector3(-2,0,-18))<2.5){hasCard=true;card.visible=false;updateMission();say('ACCESS CARD ACQUIRED');return}
+ if(hasCard&&player.position.z<-18&&Math.abs(player.position.x)<4){won=true;exitGlow.intensity=3;updateMission();say('YOU MADE IT OUT. FOR NOW.');return}
+ say('Nothing to use here. Move closer to the objective.')}
+document.querySelector('#interact').onclick=interact;
+document.querySelector('#hide').onclick=()=>{hidden=!hidden;player.visible=!hidden;document.querySelector('#status').textContent=hidden?'Hidden behind cover.':'Stay out of the guard\\'s sight.';say(hidden?'HIDING':'BACK IN THE OPEN')};
+document.querySelector('#run').onpointerdown=()=>run=true;document.querySelector('#run').onpointerup=()=>run=false;document.querySelector('#run').onpointercancel=()=>run=false;
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);setStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)setStick(e)});
+function setStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=38;if(len>max){dx*=max/len;dy*=max/len}nub.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/max;move.y=dy/max}
+function resetStick(){stickId=null;move={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.42){lookTouch=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookTouch){yaw-=(e.clientX-lastX)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.003,-.05,.65);lastX=e.clientX;lastY=e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{if(e.pointerId===lookTouch)lookTouch=null});
+document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';say('FIND THE ACCESS CARD')};
+const clock=new THREE.Clock();let t=0;
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);t+=dt;
+ // patrol route and pursuit
+ let targetX=12+Math.sin(t*.34)*7,targetZ=4+Math.cos(t*.34)*8;
+ let dist=guard.position.distanceTo(player.position);
+ if(!hidden&&dist<9){targetX=player.position.x;targetZ=player.position.z;alert=Math.min(1,alert+dt*.55)}else alert=Math.max(0,alert-dt*.22);
+ let gd=new THREE.Vector3(targetX-guard.position.x,0,targetZ-guard.position.z);if(gd.length()>.1){gd.normalize();guard.position.addScaledVector(gd,dt*(dist<9&&!hidden?2.4:1.1));guard.rotation.y=Math.atan2(gd.x,gd.z)}
+ if(dist<1.5&&!hidden){player.position.set(0,0,14);alert=.8;say('CAUGHT! You were returned to the yard.')}
+ let forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),right=new THREE.Vector3(forward.z,0,-forward.x);
+ let dir=right.multiplyScalar(move.x).add(forward.multiplyScalar(-move.y));if(dir.length()>1)dir.normalize();
+ if(!hidden){player.position.addScaledVector(dir,dt*(run?6.1:3.2));if(dir.lengthSq()>.01)player.rotation.y=Math.atan2(dir.x,dir.z)}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-20.5,20.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-20.5,20.5);
+ // camera follows over shoulder
+ let offset=new THREE.Vector3(Math.sin(yaw)*5.8,3.0+pitch*2,Math.cos(yaw)*5.8);
+ let desired=player.position.clone().add(new THREE.Vector3(0,1.2,0)).add(offset);
+ camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.25,player.position.z);
+ cone.position.set(guard.position.x,2.7,guard.position.z);cone.rotation.y=guard.rotation.y;
+ document.querySelector('#security').textContent=alert>.65?'ALERT — HIGH':alert>.2?'SUSPICIOUS':'LOW';
+ document.querySelector('#alert').style.borderColor=alert>.65?'#ff665c88':'rgba(255,255,255,.16)';
+ if(card.visible)card.rotation.y+=dt*1.1;
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+</script>
+</body></html>
