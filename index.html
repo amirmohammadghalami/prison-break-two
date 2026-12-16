@@ -58,6 +58,17 @@ h1 b{color:var(--gold)}.tag{font-size:11px;letter-spacing:.25em;color:#d8b76d;fo
  <button id="play">ENTER THE BLOCK</button>
  <p class="note">This build is a single-player prototype. Online co-op is not implemented yet.</p>
  </div></div>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const b = document.getElementById('play');
+  const s = document.getElementById('start');
+  if (b && s) b.addEventListener('click', () => {
+    s.style.display = 'none';
+    const t = document.getElementById('toast');
+    if (t) { t.textContent = 'Loading 3D scene…'; t.style.opacity = '1'; setTimeout(() => t.style.opacity='0', 2500); }
+  }, {once:true});
+});
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const root=document.querySelector('#game');
